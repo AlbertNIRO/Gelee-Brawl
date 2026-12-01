@@ -225,7 +225,7 @@ function trucks(k) {
     timer -= dt;
     if (timer <= 0) {
       timer = 2.8 + Math.random() * 1.4;
-      const s = k.solid({ size: [.5, 1.2, 9.6], pos: [-34, 2.2, 0], color: '#ff8a1f', kin: true, mat: 'prop', emissive: '#ff5a00', ei: .5 });
+      const s = k.solid({ size: [.5, 1.0, 9.6], pos: [-34, 2.1, 0], color: '#ff8a1f', kin: true, mat: 'prop', emissive: '#ff5a00', ei: .5 });
       s.mesh.add(new THREE.Mesh(new THREE.BoxGeometry(.52, .25, 9.7), k.mat('#ffffff')));
       s.body.velocity.set(13, 0, 0); signs.push(s);
     }
@@ -268,7 +268,7 @@ function wheel(k) {
     b.velocity.set((tx - b.position.x) / dt, (ty - b.position.y) / dt, 0);
     b.quaternion.setFromEuler(0, 0, .3 * Math.sin(t * 1.3 + i));            // Gondel kippt hin und her
   };
-  cars.forEach((b, i) => { b.position.set(0, cy - R, cz); });
+  cars.forEach((b, i) => { const a = i * 2 * PI / N; b.position.set(R * Math.sin(a), cy - R * Math.cos(a), cz); });   // Startplatz
   k.physics.onStep((dt, t) => cars.forEach((b, i) => { b.position.z = cz; place(b, i, t, dt); }));
   k.updaters.push((dt, t) => { wheelG.rotation.z = OMEGA * t; });
   return k.build([[-3, .2, 0], [3, .2, 0], [-3, .2, 2.5], [3, .2, 2.5], [0, .2, 0]], -4.5);

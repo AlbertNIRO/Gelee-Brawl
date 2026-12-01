@@ -14,7 +14,7 @@ export class Bot {
     this.skill = .6 + Math.random() * .4;                      // 0.6 bis 1.0: wie schnell und treffsicher
     this.t = Math.random() * 5; this.mode = 'chase'; this.modeT = 0;
     this.target = null; this.retarget = 0; this.scanT = 0;
-    this.near = Array(8).fill(true); this.far = Array(8).fill(true);   // true = sicherer Boden in dieser Richtung
+    this.nearW = Array(8).fill(0); this.near = Array(8).fill(true); this.far = Array(8).fill(true);   // true = sicherer Boden in dieser Richtung
     this.refY = 0; this.strafe = Math.random() < .5 ? 1 : -1; this.jumpCd = 0;
     this.lastX = 0; this.lastZ = 0; this.stuckT = 0; this.stuck = 0; this.punchSide = 0;
   }
@@ -28,13 +28,15 @@ export class Bot {
   }
   unsafe(x, z) {
     const y = this.ground(x, z), killY = this.G.map ? this.G.map.killY : -50;
-    return y === null || y < this.refY - 1 || y < killY + .4;
+    return y === null || y < this.refY - 1 || y < killY;
   }
   scan() {
     const p = this.rag.position, own = this.ground(p.x, p.z);
     this.refY = own === null ? p.y - .95 : own;
     DIRS.forEach((d, k) => {
-      this.near[k] = !this.unsafe(p.x + d.x * 2.2, p.z + d.z * 2.2);
+      const close = this.unsafe(p.x + d.x * 1.1, p.z + d.z * 1.1), mid = this.unsafe(p.x + d.x * 2.2, p.z + d.z * 2.2);
+      this.near[k] = !(close || mid);
+      this.nearW[k] = close ? 2 : (mid ? .7 : 0);        // naher Rand zählt stärker als ferner
       this.far[k] = !this.unsafe(p.x + d.x * 5, p.z + d.z * 5);
     });
   }
@@ -120,9 +122,17 @@ export class Bot {
       }
     }
 
+    // Schmale Lücken Richtung Ziel (z. B. zwischen den LKWs) überspringen, wenn dahinter sicherer Boden liegt
+    let cross = -1;
+    if (this.mode === 'chase' && tp && d < 9 && r.grounded) {
+      const kk = ((Math.round(Math.atan2(mz, mx) / (Math.PI / 4)) % 8) + 8) % 8;
+      if (this.far[kk] && this.nearW[kk] > 0) cross = kk;
+    }
+    if (cross >= 0) { I.sprint = true; if (this.nearW[cross] >= 2 && this.jumpCd <= 0) { I.jump = true; this.jumpCd = .9; } }
+
     // Kanten und Gruben meiden (nicht beim Tragen zum Abgrund)
     if (this.mode !== 'carry') {
-      DIRS.forEach((dir, k) => { if (!this.near[k]) { mx -= dir.x * 1.6; mz -= dir.z * 1.6; } });
+      DIRS.forEach((dir, k) => { const w = this.nearW[k]; if (w && k !== cross) { mx -= dir.x * w; mz -= dir.z * w; } });
     }
     if (r.stun > 70 && tp) { mx = -dx / d; mz = -dz / d; }                    // angeschlagen: zurückweichen
     const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; }
